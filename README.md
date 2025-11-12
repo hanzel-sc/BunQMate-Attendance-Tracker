@@ -132,6 +132,7 @@ Any contributions you make are **greatly appreciated**.
 - [ ] Dark/Light theme toggle
 - [ ] localStorage persistence
 - [ ] PDF export functionality
+- [ ] Calendar Support - accounting for holidays and the such
 - [ ] Progressive Web App (PWA) support
 - [ ] Multi-semester tracking
 - [ ] Calendar integration
