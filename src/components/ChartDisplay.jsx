@@ -11,17 +11,13 @@ import {
   YAxis,
   CartesianGrid,
   Legend,
-  RadarChart,
-  PolarGrid,
-  PolarAngleAxis,
-  PolarRadiusAxis,
-  Radar,
   LineChart,
   Line,
-  Area,
   AreaChart,
+  Area,
   ComposedChart
 } from "recharts";
+import { calculateSubjectStats, calculateOverallStats } from "../utils/calculations";
 
 // shadcn-inspired color palette
 const CHART_COLORS = {
@@ -103,7 +99,7 @@ const ChartTooltip = ({ active, payload, label }) => {
 };
 
 // Stat Card Component (shadcn-inspired)
-const StatCard = ({ title, value, description, trend, icon }) => (
+const StatCard = ({ title, value, description, trend }) => (
   <div style={{
     background: 'hsl(var(--muted))',
     border: '1px solid hsl(var(--border))',
@@ -159,7 +155,7 @@ const StatCard = ({ title, value, description, trend, icon }) => (
   </div>
 );
 
-export default function ChartDisplay({ subjects }) {
+export default function ChartDisplay({ subjects, overallMin }) {
   const validSubjects = subjects.filter(s => s.name && Number(s.totalClasses) > 0);
 
   if (validSubjects.length === 0) {
@@ -176,25 +172,49 @@ export default function ChartDisplay({ subjects }) {
     );
   }
 
-  // Calculate comprehensive data
-  const attendanceData = validSubjects.map(s => ({
-    name: s.name,
-    percentage: Math.round((Number(s.attended) / Number(s.totalClasses)) * 100),
-    attended: Number(s.attended),
-    missed: Number(s.missed),
-    total: Number(s.totalClasses),
-    required: Number(s.minPercentage) || 75
-  }));
+  // Calculate comprehensive data with advanced stats
+  const attendanceData = validSubjects.map(s => {
+    const stats = calculateSubjectStats({
+      totalClasses: Number(s.totalClasses),
+      attended: Number(s.attended),
+      missed: Number(s.missed),
+      minPercentage: Number(s.minPercentage)
+    });
+    return {
+      name: s.name,
+      percentage: parseFloat(stats.currentPercentage),
+      attended: Number(s.attended),
+      missed: Number(s.missed),
+      total: Number(s.totalClasses),
+      required: Number(s.minPercentage) || 75,
+      conductedClasses: stats.conductedClasses,
+      remainingClasses: stats.remainingClasses
+    };
+  });
 
-  const classesData = validSubjects.map(s => ({
-    subject: s.name,
-    Attended: Number(s.attended),
-    Missed: Number(s.missed),
-    Remaining: Number(s.totalClasses) - Number(s.attended) - Number(s.missed)
-  }));
+  const classesData = validSubjects.map(s => {
+    const stats = calculateSubjectStats({
+      totalClasses: Number(s.totalClasses),
+      attended: Number(s.attended),
+      missed: Number(s.missed),
+      minPercentage: Number(s.minPercentage)
+    });
+    return {
+      subject: s.name,
+      Attended: Number(s.attended),
+      Missed: Number(s.missed),
+      Remaining: stats.remainingClasses
+    };
+  });
 
   const performanceData = validSubjects.map(s => {
-    const current = Math.round((Number(s.attended) / Number(s.totalClasses)) * 100);
+    const stats = calculateSubjectStats({
+      totalClasses: Number(s.totalClasses),
+      attended: Number(s.attended),
+      missed: Number(s.missed),
+      minPercentage: Number(s.minPercentage)
+    });
+    const current = parseFloat(stats.currentPercentage);
     const target = Number(s.minPercentage) || 75;
     return {
       subject: s.name,
@@ -205,28 +225,34 @@ export default function ChartDisplay({ subjects }) {
   });
 
   const bunkableData = validSubjects.map(s => {
-    const current = Number(s.attended);
-    const total = Number(s.totalClasses);
-    const minRequired = Number(s.minPercentage) || 75;
-    const minClassesNeeded = Math.ceil((total * minRequired) / 100);
-    const canBunk = Math.max(0, current - minClassesNeeded);
-    
+    const stats = calculateSubjectStats({
+      totalClasses: Number(s.totalClasses),
+      attended: Number(s.attended),
+      missed: Number(s.missed),
+      minPercentage: Number(s.minPercentage)
+    });
     return {
       subject: s.name,
-      "Safe to Skip": canBunk,
-      "Must Attend": Math.max(0, minClassesNeeded - current),
-      "Buffer": canBunk
+      "Safe to Skip": stats.maxBunkable,
+      "Must Attend": stats.mustAttend
     };
   });
 
-  // Calculate overall stats
-  const totalClasses = validSubjects.reduce((acc, s) => acc + Number(s.totalClasses), 0);
-  const totalAttended = validSubjects.reduce((acc, s) => acc + Number(s.attended), 0);
-  const totalMissed = validSubjects.reduce((acc, s) => acc + Number(s.missed), 0);
-  const overallPercentage = Math.round((totalAttended / totalClasses) * 100);
+  // Calculate overall stats using the improved function
+  const overallStats = calculateOverallStats(validSubjects, Number(overallMin));
+  const totalClasses = overallStats.totalClasses;
+  const totalAttended = overallStats.attended;
+  const totalMissed = overallStats.missed;
+  const overallPercentage = parseFloat(overallStats.currentPercentage);
+  
   const atRiskCount = validSubjects.filter(s => {
-    const perc = Math.round((Number(s.attended) / Number(s.totalClasses)) * 100);
-    return perc < (Number(s.minPercentage) || 75);
+    const stats = calculateSubjectStats({
+      totalClasses: Number(s.totalClasses),
+      attended: Number(s.attended),
+      missed: Number(s.missed),
+      minPercentage: Number(s.minPercentage)
+    });
+    return parseFloat(stats.currentPercentage) < (Number(s.minPercentage) || 75);
   }).length;
 
   return (
@@ -241,7 +267,7 @@ export default function ChartDisplay({ subjects }) {
         <StatCard
           title="Overall Attendance"
           value={`${overallPercentage}%`}
-          description={`${totalAttended} of ${totalClasses} classes`}
+          description={`${totalAttended} of ${overallStats.conductedClasses} classes held`}
         />
         <StatCard
           title="Classes Attended"
@@ -498,11 +524,17 @@ export default function ChartDisplay({ subjects }) {
           marginTop: '1rem'
         }}>
           {validSubjects.map((subject, idx) => {
-            const currentPercentage = Math.round((Number(subject.attended) / Number(subject.totalClasses)) * 100);
+            const stats = calculateSubjectStats({
+              totalClasses: Number(subject.totalClasses),
+              attended: Number(subject.attended),
+              missed: Number(subject.missed),
+              minPercentage: Number(subject.minPercentage)
+            });
+            const currentPercentage = parseFloat(stats.currentPercentage);
             const minRequired = Number(subject.minPercentage) || 75;
             const isAboveTarget = currentPercentage >= minRequired;
             const statusColor = isAboveTarget ? CHART_COLORS.success : CHART_COLORS.danger;
-            const gap = currentPercentage - minRequired;
+            const gap = (currentPercentage - minRequired).toFixed(1);
             
             return (
               <div 
@@ -547,7 +579,7 @@ export default function ChartDisplay({ subjects }) {
                     fontWeight: 800,
                     color: statusColor
                   }}>
-                    {currentPercentage}%
+                    {currentPercentage.toFixed(1)}%
                   </span>
                   <div style={{
                     padding: '0.25rem 0.75rem',
@@ -576,7 +608,7 @@ export default function ChartDisplay({ subjects }) {
                   }}>
                     <span>Attended:</span>
                     <strong style={{ color: 'hsl(var(--foreground))' }}>
-                      {subject.attended}/{subject.totalClasses}
+                      {subject.attended}/{stats.conductedClasses}
                     </strong>
                   </div>
                   <div style={{ 
@@ -587,6 +619,16 @@ export default function ChartDisplay({ subjects }) {
                     <span>Required:</span>
                     <strong style={{ color: 'hsl(var(--foreground))' }}>
                       {minRequired}%
+                    </strong>
+                  </div>
+                  <div style={{ 
+                    display: 'flex', 
+                    justifyContent: 'space-between',
+                    marginBottom: '0.25rem'
+                  }}>
+                    <span>Safe Bunks:</span>
+                    <strong style={{ color: CHART_COLORS.success }}>
+                      {stats.maxBunkable}
                     </strong>
                   </div>
                   <div style={{ 

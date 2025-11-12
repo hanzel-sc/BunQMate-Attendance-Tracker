@@ -9,10 +9,11 @@ export default function SubjectTable({ subjects }) {
           <tr>
             <th>Subject</th>
             <th>Total Classes</th>
+            <th>Classes Held</th>
             <th>Attended</th>
             <th>Missed</th>
             <th>Current %</th>
-            <th>Min To Attend</th>
+            <th>Min Required</th>
             <th>Classes Left</th>
             <th>Max Bunkable</th>
           </tr>
@@ -30,6 +31,7 @@ export default function SubjectTable({ subjects }) {
               <tr key={idx}>
                 <td>{s.name}</td>
                 <td>{s.totalClasses}</td>
+                <td>{stats.conductedClasses}</td>
                 <td>{s.attended}</td>
                 <td>{s.missed}</td>
                 <td>{stats.currentPercentage}%</td>
