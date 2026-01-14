@@ -86,7 +86,7 @@ Any contributions you make are **greatly appreciated**.
 
 ### How to Contribute
 
-1. **Fork the Project**
+1. **Fork and then Clone the Project**
    ```bash
    git clone https://github.com/yourusername/attendance-tracker.git
    ```
