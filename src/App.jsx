@@ -9,23 +9,22 @@ import "./index.css";
 
 
 function App() {
+  const [subjects, setSubjects] = useState(() => {
   const saved = loadState();
-
-  const [subjects, setSubjects] = useState(
-  saved?.subjects || [
-    { name: "Math", totalClasses: 60, attended: 40, missed: 5, minPercentage: 75 },
-    { name: "Physics", totalClasses: 50, attended: 35, missed: 3, minPercentage: 75 },
-    { name: "English", totalClasses: 45, attended: 40, missed: 2, minPercentage: 75 }
+  return (
+    saved?.subjects || [
+      { name: "Math", totalClasses: 60, attended: 40, missed: 5, minPercentage: 75 },
+      { name: "Physics", totalClasses: 50, attended: 35, missed: 3, minPercentage: 75 },
+      { name: "English", totalClasses: 45, attended: 40, missed: 2, minPercentage: 75 }
     ]
   );
+});
 
-  const [overallMin, setOverallMin] = useState(
-    saved?.overallMin || 85
-  );
+const [overallMin, setOverallMin] = useState(() => {
+  const saved = loadState();
+  return saved?.overallMin || 85;
+});
 
-  useEffect(() => {
-    saveState({ subjects, overallMin });
-  }, [subjects, overallMin]);
 
 
   return (
