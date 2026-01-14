@@ -25,7 +25,9 @@ const [overallMin, setOverallMin] = useState(() => {
   return saved?.overallMin || 85;
 });
 
-
+useEffect(() => {
+  saveState({ subjects, overallMin });
+}, [subjects, overallMin]);
 
   return (
     <>
