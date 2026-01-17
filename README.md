@@ -130,7 +130,7 @@ Any contributions you make are **greatly appreciated**.
 - [x] Timetable import feature
 - [x] Excel upload support
 - [ ] Dark/Light theme toggle
-- [ ] localStorage persistence
+- [x] localStorage persistence
 - [ ] PDF export functionality
 - [ ] Calendar Support - accounting for holidays and the such
 - [ ] Progressive Web App (PWA) support
